@@ -1,0 +1,31 @@
+
+[
+  {
+    "order_id": "ORD-1001",
+    "customer_id": "C101",
+    "status": "shipped",
+    "estimated_delivery": "2026-11-28",
+    "delivered_at": null
+  },
+  {
+    "order_id": "ORD-1002",
+    "customer_id": "C102",
+    "status": "delivered",
+    "estimated_delivery": null,
+    "delivered_at": "2026-11-25"
+  },
+  {
+    "order_id": "ORD-1003",
+    "customer_id": "C103",
+    "status": "processing",
+    "estimated_delivery": null,
+    "delivered_at": null
+  },
+  {
+    "order_id": "ORD-1004",
+    "customer_id": "C104",
+    "status": "delivered",
+    "estimated_delivery": null,
+    "delivered_at": "2026-11-14"
+  }
+]

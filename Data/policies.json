@@ -1,0 +1,27 @@
+
+[
+  {
+    "policy_id": "POL-001",
+    "topic": "returns",
+    "title": "Return Window",
+    "content": "Customers may request a return within 30 days of delivery. Meeting the time window does not guarantee approval; other eligibility conditions may apply."
+  },
+  {
+    "policy_id": "POL-002",
+    "topic": "refunds",
+    "title": "Refund Processing",
+    "content": "A refund must be approved before it is processed. After approval, the refund generally takes 5-7 business days."
+  },
+  {
+    "policy_id": "POL-003",
+    "topic": "delivery",
+    "title": "Delivered but Not Received",
+    "content": "If an order is marked delivered but the customer has not received it, the case must be investigated. Do not promise a refund or replacement before the investigation and required approval."
+  },
+  {
+    "policy_id": "POL-004",
+    "topic": "order_status",
+    "title": "Order Status Information",
+    "content": "Order status and estimated delivery information must be obtained from the order system. Never guess or invent shipment information."
+  }
+]

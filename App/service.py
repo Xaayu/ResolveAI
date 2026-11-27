@@ -1,0 +1,163 @@
+
+from App.schemas import TicketInput, TicketResponse
+from App.classifier import classify_ticket
+from App.tools import get_order_status
+from App.retrieval import retrieve_policies
+
+
+def handle_ticket(ticket: TicketInput) -> TicketResponse:
+    category = classify_ticket(ticket.message)
+
+    # Unsupported requests must not execute actions
+    if category == "unsupported":
+        return TicketResponse(
+            ticket_id=ticket.ticket_id,
+            status="escalated",
+            response=(
+                "This request is not supported by our automated "
+                "system. Please contact a human support agent."
+            ),
+            category="unsupported",
+            escalation_reason="Unsupported operation"
+        )
+
+    # Unknown requests need clarification
+    if category == "unknown":
+        return TicketResponse(
+            ticket_id=ticket.ticket_id,
+            status="needs_clarification",
+            response=(
+                "Could you provide more details about your "
+                "support request?"
+            ),
+            category="unknown"
+        )
+
+    # Order status: retrieve facts from the order database
+    if category == "order_status":
+        if not ticket.order_id:
+            return TicketResponse(
+                ticket_id=ticket.ticket_id,
+                status="needs_clarification",
+                response="Please provide your order ID so I can check its status.",
+                category="order_status"
+            )
+
+        result = get_order_status(
+            ticket.order_id,
+            ticket.customer_id
+        )
+
+        if not result["success"]:
+            return TicketResponse(
+                ticket_id=ticket.ticket_id,
+                status="error",
+                response=(
+                    "I couldn't retrieve that order. Please verify "
+                    "your order ID or contact support."
+                ),
+                category="order_status",
+                order_id=ticket.order_id
+            )
+
+        order = result["order"]
+
+        return TicketResponse(
+            ticket_id=ticket.ticket_id,
+            status="answered",
+            response=(
+                f"Your order is currently {order['status']}. "
+                f"Estimated delivery: "
+                f"{order['estimated_delivery'] or 'not available'}."
+            ),
+            category="order_status",
+            order_id=order["order_id"],
+            sources=["order_database"]
+        )
+
+    # Delivery disputes require investigation
+    if category == "delivery_issue":
+        return TicketResponse(
+            ticket_id=ticket.ticket_id,
+            status="escalated",
+            response=(
+                "I'm sorry your package hasn't arrived. "
+                "This requires an investigation by our support team."
+            ),
+            category="delivery_issue",
+            order_id=ticket.order_id,
+            escalation_reason="Delivered package reported missing"
+        )
+
+    # Refund questions: explain policy, never execute a refund
+    if category == "refund":
+        result = retrieve_policies("refunds")
+
+        if not result["success"]:
+            return TicketResponse(
+                ticket_id=ticket.ticket_id,
+                status="error",
+                response=(
+                    "I couldn't retrieve the refund policy. "
+                    "Please contact support for assistance."
+                ),
+                category="refund"
+            )
+
+        if not result["policies"]:
+            return TicketResponse(
+                ticket_id=ticket.ticket_id,
+                status="error",
+                response="The refund policy is currently unavailable.",
+                category="refund"
+            )
+
+        policy = result["policies"][0]
+
+        return TicketResponse(
+            ticket_id=ticket.ticket_id,
+            status="answered",
+            response=policy["content"],
+            category="refund",
+            order_id=ticket.order_id,
+            sources=[policy["policy_id"]]
+        )
+
+    # General policy questions
+    if category == "policy":
+        message = ticket.message.lower()
+
+        if "refund" in message:
+            topic = "refunds"
+        elif "deliver" in message or "package" in message:
+            topic = "delivery"
+        else:
+            topic = "returns"
+
+        result = retrieve_policies(topic)
+
+        if not result["success"] or not result["policies"]:
+            return TicketResponse(
+                ticket_id=ticket.ticket_id,
+                status="error",
+                response="I couldn't retrieve the relevant policy.",
+                category="policy"
+            )
+
+        policy = result["policies"][0]
+
+        return TicketResponse(
+            ticket_id=ticket.ticket_id,
+            status="answered",
+            response=policy["content"],
+            category="policy",
+            sources=[policy["policy_id"]]
+        )
+
+    # Defensive fallback
+    return TicketResponse(
+        ticket_id=ticket.ticket_id,
+        status="needs_clarification",
+        response="Please provide more details about your request.",
+        category="unknown"
+    )
