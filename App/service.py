@@ -3,7 +3,7 @@ from App.schemas import TicketInput, TicketResponse
 from App.classifier import classify_ticket
 from App.tools import get_order_status
 from App.retrieval import retrieve_policies
-
+from App.policy_router import select_policy_topic
 
 def handle_ticket(ticket: TicketInput) -> TicketResponse:
     category = classify_ticket(ticket.message)
@@ -128,24 +128,33 @@ def handle_ticket(ticket: TicketInput) -> TicketResponse:
 
 
     # General policy questions
+    
+    # General policy questions
     if category == "policy":
-        message = ticket.message.lower()
+        topic = select_policy_topic(ticket.message)
 
-        if "refund" in message:
-            topic = "refunds"
-        elif "deliver" in message or "package" in message:
-            topic = "delivery"
-        else:
-            topic = "returns"
+        if topic is None:
+            return TicketResponse(
+                ticket_id=ticket.ticket_id,
+                status="needs_clarification",
+                response=(
+                    "Which policy do you need help with: "
+                    "returns, refunds, or delivery?"
+                ),
+                category="policy",
+            )
 
         result = retrieve_policies(topic)
 
-        if not result["success"] or not result["policies"]:
+        if not result.get("success") or not result.get("policies"):
             return TicketResponse(
                 ticket_id=ticket.ticket_id,
                 status="error",
-                response="I couldn't retrieve the relevant policy.",
-                category="policy"
+                response=(
+                    "I couldn't retrieve the relevant policy. "
+                    "Please contact support for assistance."
+                ),
+                category="policy",
             )
 
         policy = result["policies"][0]
@@ -155,8 +164,9 @@ def handle_ticket(ticket: TicketInput) -> TicketResponse:
             status="answered",
             response=policy["content"],
             category="policy",
-            sources=[policy["policy_id"]]
+            sources=[policy["policy_id"]],
         )
+
 
     # Defensive fallback
     return TicketResponse(
