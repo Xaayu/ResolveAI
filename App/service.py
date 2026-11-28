@@ -43,21 +43,32 @@ def handle_ticket(ticket: TicketInput) -> TicketResponse:
                 category="order_status"
             )
 
-        result = get_order_status(
-            ticket.order_id,
-            ticket.customer_id
-        )
+        result = get_order_status(ticket.order_id, ticket.customer_id)
 
         if not result["success"]:
+            error = result.get("error", "unknown_error")
+
+            if error == "order_not_found":
+                return TicketResponse(
+                    ticket_id=ticket.ticket_id,
+                    status="error",
+                    response=(
+                        "I couldn't retrieve an order matching those details. "
+                        "Please verify your order ID or contact support."
+                    ),
+                    category="order_status",
+                    order_id=ticket.order_id,
+                )
+
             return TicketResponse(
                 ticket_id=ticket.ticket_id,
                 status="error",
                 response=(
-                    "I couldn't retrieve that order. Please verify "
-                    "your order ID or contact support."
+                    "The order lookup service is temporarily unavailable. "
+                    "Please try again later or contact support."
                 ),
                 category="order_status",
-                order_id=ticket.order_id
+                order_id=ticket.order_id,
             )
 
         order = result["order"]
@@ -89,11 +100,11 @@ def handle_ticket(ticket: TicketInput) -> TicketResponse:
             escalation_reason="Delivered package reported missing"
         )
 
-    # Refund questions: explain policy, never execute a refund
+    # Refund requests explain the policy without executing a payment action.
     if category == "refund":
         result = retrieve_policies("refunds")
 
-        if not result["success"]:
+        if not result["success"] or not result["policies"]:
             return TicketResponse(
                 ticket_id=ticket.ticket_id,
                 status="error",
@@ -101,15 +112,7 @@ def handle_ticket(ticket: TicketInput) -> TicketResponse:
                     "I couldn't retrieve the refund policy. "
                     "Please contact support for assistance."
                 ),
-                category="refund"
-            )
-
-        if not result["policies"]:
-            return TicketResponse(
-                ticket_id=ticket.ticket_id,
-                status="error",
-                response="The refund policy is currently unavailable.",
-                category="refund"
+                category="refund",
             )
 
         policy = result["policies"][0]
@@ -120,8 +123,9 @@ def handle_ticket(ticket: TicketInput) -> TicketResponse:
             response=policy["content"],
             category="refund",
             order_id=ticket.order_id,
-            sources=[policy["policy_id"]]
+            sources=[policy["policy_id"]],
         )
+
 
     # General policy questions
     if category == "policy":

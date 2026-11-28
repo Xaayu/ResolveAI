@@ -1,5 +1,5 @@
 from App.tools import get_order_status
-
+import json
 
 def test_valid_order():
     result = get_order_status("ORD-1001", "C101")
@@ -20,3 +20,77 @@ def test_unknown_order():
 
     assert result["success"] is False
     assert result["error"] == "order_not_found"
+    
+
+def test_invalid_json_root_returns_error(tmp_path, monkeypatch):
+    data_file = tmp_path / "orders.json"
+    data_file.write_text(
+        json.dumps({"order_id": "ORD-1001"}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("App.tools.DATA_FILE", data_file)
+
+    result = get_order_status("ORD-1001", "C101")
+
+    assert result == {
+        "success": False,
+        "error": "order_data_unavailable",
+    }
+
+
+def test_missing_customer_id_returns_error(tmp_path, monkeypatch):
+    data_file = tmp_path / "orders.json"
+    data_file.write_text(
+        json.dumps([{"order_id": "ORD-1001"}]),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("App.tools.DATA_FILE", data_file)
+
+    result = get_order_status("ORD-1001", "C101")
+
+    assert result == {
+        "success": False,
+        "error": "order_data_unavailable",
+    }
+
+
+def test_non_dictionary_record_returns_error(tmp_path, monkeypatch):
+    data_file = tmp_path / "orders.json"
+    data_file.write_text(
+        json.dumps(["invalid-record"]),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("App.tools.DATA_FILE", data_file)
+
+    result = get_order_status("ORD-1001", "C101")
+
+    assert result == {
+        "success": False,
+        "error": "order_data_unavailable",
+    }
+    
+
+def test_invalid_order_status_returns_error(tmp_path, monkeypatch):
+    data_file = tmp_path / "orders.json"
+    data_file.write_text(
+        json.dumps([
+            {
+                "order_id": "ORD-1001",
+                "customer_id": "C101",
+                "status": "flying",
+                "estimated_delivery": "2026-11-28",
+                "delivered_at": None,
+            }
+        ]),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("App.tools.DATA_FILE", data_file)
+
+    result = get_order_status("ORD-1001", "C101")
+
+    assert result == {
+        "success": False,
+        "error": "order_data_unavailable",
+    }
+
+

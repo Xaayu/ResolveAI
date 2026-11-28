@@ -20,3 +20,37 @@ from App.classifier import classify_ticket
 )
 def test_classify_ticket(message, expected):
     assert classify_ticket(message) == expected
+
+
+
+@pytest.mark.parametrize(
+    "message, expected",
+    [
+        (
+            "Where is my order? I want a refund.",
+            "refund",
+        ),
+        (
+            "My order hasn't arrived, and I want a refund.",
+            "delivery_issue",
+        ),
+        (
+            "What is your refund policy?",
+            "policy",
+        ),
+        (
+            "My package says delivered, but I didn't receive it.",
+            "delivery_issue",
+        ),
+        (
+            "Cancel my order and refund me.",
+            "unsupported",
+        ),
+        (
+            "I want my money back.",
+            "refund",
+        ),
+    ],
+)
+def test_mixed_intent_routing(message, expected):
+    assert classify_ticket(message) == expected
