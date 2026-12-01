@@ -3,6 +3,8 @@ from App.graph_state import SupportState
 from App.graph_state import SupportState
 from App.policy_router import select_policy_topic
 from App.retrieval import retrieve_policies
+from App.tools import get_order_status
+
 
 
 def classify_node(state: SupportState) -> dict:
@@ -33,9 +35,6 @@ def route_ticket(state: SupportState) -> str:
     return "clarification"
 
 
-from App.tools import get_order_status
-
-
 def order_status_node(state: SupportState) -> dict:
     """Retrieve order status safely for the requesting customer."""
     ticket = state["ticket"]
@@ -48,10 +47,23 @@ def order_status_node(state: SupportState) -> dict:
             "sources": [],
         }
 
-    result = get_order_status(
+    
+    try:
+         result = get_order_status(
         order_id=ticket.order_id,
         customer_id=ticket.customer_id,
     )
+    except Exception:
+     return {
+        "status": "error",
+        "response": (
+            "I couldn't retrieve your order information right now. "
+            "Please try again later."
+        ),
+        "order_id": ticket.order_id,
+        "sources": [],
+    }
+
 
     if not result.get("success"):
         error = result.get("error")

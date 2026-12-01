@@ -16,6 +16,8 @@ def classify_ticket(message: str) -> str:
         "update my delivery address",
         "cancel my order",
         "change my order",
+        "update where my package should be delivered",
+        "change where my package should be delivered",
     ]
 
     if any(keyword in text for keyword in unsupported_keywords):
@@ -35,6 +37,10 @@ def classify_ticket(message: str) -> str:
         "didn't arrive",
         "did not arrive",
         "package hasn't come",
+        "my order is late",
+        "order is late",
+        "my delivery is late",
+        "delivery is late",
     ]
 
     if any(keyword in text for keyword in delivery_keywords):
