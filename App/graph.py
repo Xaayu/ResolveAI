@@ -13,6 +13,19 @@ from App.nodes import (
 )
 from App.schemas import TicketInput, TicketResponse
 
+MAX_AGENT_ATTEMPTS = 2
+
+
+def route_agent_result(state: SupportState) -> str:
+    """Retry a specialist only for retryable failures within the attempt limit."""
+    if (
+        state.get("agent_retryable", False)
+        and state.get("agent_attempts", 0) < MAX_AGENT_ATTEMPTS
+    ):
+        return "retry"
+
+    return "done"
+
 
 def build_support_graph():
     """Build and compile the customer-support workflow."""
@@ -20,8 +33,8 @@ def build_support_graph():
 
     # Register nodes
     workflow.add_node("classify", classify_node)
-    workflow.add_node("order_status", order_status_node)
-    workflow.add_node("policy", policy_node)
+    workflow.add_node("order_specialist", order_status_node)
+    workflow.add_node("policy_specialist", policy_node)
     workflow.add_node("delivery_issue", delivery_issue_node)
     workflow.add_node("unsupported", unsupported_node)
     workflow.add_node("clarification", clarification_node)
@@ -34,17 +47,31 @@ def build_support_graph():
         "classify",
         route_ticket,
         {
-            "order_status": "order_status",
-            "policy": "policy",
+            "order_status": "order_specialist",
+            "policy": "policy_specialist",
             "delivery_issue": "delivery_issue",
             "unsupported": "unsupported",
             "clarification": "clarification",
         },
     )
 
-    # Every branch currently terminates after one handler
-    workflow.add_edge("order_status", END)
-    workflow.add_edge("policy", END)
+    workflow.add_conditional_edges(
+        "order_specialist",
+        route_agent_result,
+        {
+            "retry": "order_specialist",
+            "done": END,
+        },
+    )
+    workflow.add_conditional_edges(
+        "policy_specialist",
+        route_agent_result,
+        {
+            "retry": "policy_specialist",
+            "done": END,
+        },
+    )
+
     workflow.add_edge("delivery_issue", END)
     workflow.add_edge("unsupported", END)
     workflow.add_edge("clarification", END)

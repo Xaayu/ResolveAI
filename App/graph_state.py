@@ -23,6 +23,10 @@ TicketStatus = Literal[
 class SupportState(TypedDict, total=False):
     ticket: TicketInput
     category: TicketCategory
+    needs_clarification: bool
+    classification_reason: str
+    agent_attempts: int
+    agent_retryable: bool
     status: TicketStatus
     response: str
     order_id: str | None

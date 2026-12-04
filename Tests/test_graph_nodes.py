@@ -4,6 +4,8 @@ from App.schemas import TicketInput
 from App.nodes import route_ticket
 from App.nodes import order_status_node
 from App.nodes import delivery_issue_node, unsupported_node
+from App.nodes import policy_node
+
 
 
 from App.nodes import clarification_node
@@ -11,6 +13,9 @@ from App.nodes import clarification_node
 
 
 def test_classify_node_identifies_order_status():
+    from App.llm_schemas import TicketClassification
+    from unittest.mock import patch
+
     ticket = TicketInput(
         ticket_id="T-001",
         customer_id="C101",
@@ -20,12 +25,55 @@ def test_classify_node_identifies_order_status():
 
     state: SupportState = {"ticket": ticket}
 
-    result = classify_node(state)
+    classification = TicketClassification(
+        category="order_status",
+        needs_clarification=False,
+        reason="The customer asks to track an order.",
+    )
+    with patch(
+        "App.nodes.classify_ticket_safely",
+        return_value=classification,
+    ):
+        result = classify_node(state)
 
-    assert result == {"category": "order_status"}
+    assert result == {
+        "category": "order_status",
+        "needs_clarification": False,
+        "classification_reason": "The customer asks to track an order.",
+    }
+
+
+def test_classify_node_preserves_uncertainty():
+    from App.llm_schemas import TicketClassification
+    from unittest.mock import patch
+
+    ticket = TicketInput(
+        ticket_id="T-UNCERTAIN",
+        customer_id="C101",
+        message="Maybe my order?",
+    )
+
+    classification = TicketClassification(
+        category="order_status",
+        needs_clarification=True,
+        reason="The intended request is ambiguous.",
+    )
+    with patch(
+        "App.nodes.classify_ticket_safely",
+        return_value=classification,
+    ):
+        result = classify_node({"ticket": ticket})
+
+    assert result["needs_clarification"] is True
+    assert result["classification_reason"] == (
+        "The intended request is ambiguous."
+    )
 
 
 def test_classify_node_identifies_delivery_issue():
+    from App.llm_schemas import TicketClassification
+    from unittest.mock import patch
+
     ticket = TicketInput(
         ticket_id="T-002",
         customer_id="C101",
@@ -34,9 +82,24 @@ def test_classify_node_identifies_delivery_issue():
 
     state: SupportState = {"ticket": ticket}
 
-    result = classify_node(state)
+    classification = TicketClassification(
+        category="delivery_issue",
+        needs_clarification=False,
+        reason="The package is marked delivered but was not received.",
+    )
+    with patch(
+        "App.nodes.classify_ticket_safely",
+        return_value=classification,
+    ):
+        result = classify_node(state)
 
-    assert result == {"category": "delivery_issue"}
+    assert result == {
+        "category": "delivery_issue",
+        "needs_clarification": False,
+        "classification_reason": (
+            "The package is marked delivered but was not received."
+        ),
+    }
 
 
 
@@ -48,6 +111,16 @@ def test_route_ticket_sends_refund_to_policy():
 
 def test_route_ticket_sends_unknown_to_clarification():
     state = {"category": "unknown"}
+
+    assert route_ticket(state) == "clarification"
+
+
+def test_route_ticket_clarifies_uncertain_known_category():
+    state = {
+        "category": "order_status",
+        "needs_clarification": True,
+        "classification_reason": "The intended request is ambiguous.",
+    }
 
     assert route_ticket(state) == "clarification"
 
@@ -130,6 +203,7 @@ def test_order_status_node_handles_lookup_failure(mock_lookup):
 @patch("App.nodes.retrieve_policies")
 def test_policy_node_returns_approved_refund_policy(mock_retrieve):
     from App.nodes import policy_node
+    from App.rag import GroundedPolicyAnswer
 
     mock_retrieve.return_value = {
         "success": True,
@@ -137,6 +211,7 @@ def test_policy_node_returns_approved_refund_policy(mock_retrieve):
             {
                 "policy_id": "POL-002",
                 "topic": "refunds",
+                "title": "Refund Processing",
                 "content": "Approved refunds generally take 5–7 business days.",
             }
         ],
@@ -148,15 +223,31 @@ def test_policy_node_returns_approved_refund_policy(mock_retrieve):
         message="I want a refund.",
     )
 
-    result = policy_node({
-        "ticket": ticket,
-        "category": "refund",
-    })
+    grounded_answer = GroundedPolicyAnswer(
+        answerable=True,
+        answer="Approved refunds generally take 5–7 business days.",
+        sources=["POL-002"],
+    )
+    with patch(
+        "App.nodes.generate_grounded_answer",
+        return_value=grounded_answer,
+    ) as mock_generate:
+        result = policy_node({
+            "ticket": ticket,
+            "category": "refund",
+        })
 
     assert result["status"] == "answered"
     assert result["sources"] == ["POL-002"]
     assert "5–7 business days" in result["response"]
-    mock_retrieve.assert_called_once_with("refunds")
+    mock_retrieve.assert_called_once_with(
+        "refunds",
+        query="I want a refund.",
+    )
+    mock_generate.assert_called_once_with(
+        "I want a refund.",
+        mock_retrieve.return_value["policies"],
+    )
 
 
 @patch("App.nodes.retrieve_policies")
@@ -182,6 +273,49 @@ def test_policy_node_handles_retrieval_failure(mock_retrieve):
     assert result["status"] == "error"
     assert result["sources"] == []
     assert "couldn't retrieve" in result["response"].lower()
+
+
+def test_policy_node_rejects_unretrieved_source_citations(monkeypatch):
+    from App import nodes
+    from App.rag import GroundedPolicyAnswer
+
+    monkeypatch.setattr(
+        nodes,
+        "retrieve_policies",
+        lambda topic, *, query: {
+            "success": True,
+            "policies": [
+                {
+                    "policy_id": "POL-002",
+                    "topic": "refunds",
+                    "title": "Refund Processing",
+                    "content": "Refunds require approval.",
+                }
+            ],
+        },
+    )
+    monkeypatch.setattr(
+        nodes,
+        "generate_grounded_answer",
+        lambda query, policies: GroundedPolicyAnswer(
+            answerable=True,
+            answer="A fabricated answer.",
+            sources=["POL-999"],
+        ),
+    )
+
+    result = nodes.policy_node({
+        "ticket": TicketInput(
+            ticket_id="T-UNCITED",
+            customer_id="C101",
+            message="What is your refund policy?",
+        ),
+        "category": "policy",
+    })
+
+    assert result["status"] == "error"
+    assert result["sources"] == []
+    assert "clear, consistent answer" in result["response"].lower()
 
 
 
@@ -212,6 +346,17 @@ def test_clarification_node_handles_unknown_category():
     assert "explain" in result["response"].lower()
 
 
+def test_clarification_node_does_not_assume_uncertain_intent():
+    result = clarification_node({
+        "category": "order_status",
+        "needs_clarification": True,
+        "classification_reason": "The intended request is ambiguous.",
+    })
+
+    assert result["status"] == "needs_clarification"
+    assert "confidently identify" in result["response"].lower()
+
+
 def test_clarification_node_handles_missing_order_id():
     result = clarification_node({"category": "order_status"})
 
@@ -224,3 +369,32 @@ def test_clarification_node_handles_ambiguous_policy():
 
     assert result["status"] == "needs_clarification"
     assert "returns, refunds, or delivery" in result["response"]
+
+
+def test_policy_node_handles_unavailable_policy_data(monkeypatch):
+    from App import nodes
+
+    monkeypatch.setattr(
+        nodes,
+        "retrieve_policies",
+        lambda topic, *, query: {
+            "success": False,
+            "error": "policy_data_unavailable",
+            "policies": [],
+        },
+    )
+
+    state = {
+        "ticket": {
+            "message": "What is your refund policy?",
+        },
+        "category": "refund",
+    }
+
+    result = policy_node(state)
+
+    assert result["status"] == "error"
+    assert result["sources"] == []
+    assert "couldn't retrieve the policy information" in (
+        result["response"].lower()
+    )

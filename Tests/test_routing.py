@@ -54,3 +54,20 @@ def test_classify_ticket(message, expected):
 )
 def test_mixed_intent_routing(message, expected):
     assert classify_ticket(message) == expected
+
+
+def test_late_order_is_delivery_issue():
+    assert classify_ticket("My order is late.") == "delivery_issue"
+
+
+def test_late_delivery_is_delivery_issue():
+    assert classify_ticket("My delivery is late.") == "delivery_issue"
+
+
+def test_package_destination_change_is_unsupported():
+    assert (
+        classify_ticket(
+            "Can you update where my package should be delivered?"
+        )
+        == "unsupported"
+    )

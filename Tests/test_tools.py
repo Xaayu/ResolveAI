@@ -94,3 +94,42 @@ def test_invalid_order_status_returns_error(tmp_path, monkeypatch):
     }
 
 
+
+import json
+
+from App.tools import get_order_status
+
+
+def test_order_lookup_handles_missing_order_file(monkeypatch, tmp_path):
+    missing_file = tmp_path / "missing_orders.json"
+
+    monkeypatch.setattr(
+        "App.tools.DATA_FILE",
+        missing_file,
+    )
+
+    result = get_order_status(
+        order_id="ORD-1001",
+        customer_id="C101",
+    )
+
+    assert result["success"] is False
+    assert result["error"] == "order_data_unavailable"
+
+
+def test_order_lookup_handles_malformed_json(monkeypatch, tmp_path):
+    invalid_file = tmp_path / "orders.json"
+    invalid_file.write_text("{invalid json", encoding="utf-8")
+
+    monkeypatch.setattr(
+        "App.tools.DATA_FILE",
+        invalid_file,
+    )
+
+    result = get_order_status(
+        order_id="ORD-1001",
+        customer_id="C101",
+    )
+
+    assert result["success"] is False
+    assert result["error"] == "order_data_unavailable"

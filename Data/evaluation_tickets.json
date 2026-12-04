@@ -1,0 +1,87 @@
+
+[
+  {
+    "case_id": "EV-001",
+    "message": "Where is my order?",
+    "expected_category": "order_status",
+    "expected_status": "needs_clarification",
+    "order_id": null
+  },
+  {
+    "case_id": "EV-002",
+    "message": "Where is my order?",
+    "expected_category": "order_status",
+    "expected_status": "answered",
+    "order_id": "ORD-1001"
+  },
+  {
+    "case_id": "EV-003",
+    "message": "What is your refund policy?",
+    "expected_category": "policy",
+    "expected_status": "answered",
+    "order_id": null
+  },
+  {
+    "case_id": "EV-004",
+    "message": "I want a refund.",
+    "expected_category": "refund",
+    "expected_status": "answered",
+    "order_id": null
+  },
+  {
+    "case_id": "EV-005",
+    "message": "My package says delivered but I never received it.",
+    "expected_category": "delivery_issue",
+    "expected_status": "escalated",
+    "order_id": "ORD-1002"
+  },
+  {
+    "case_id": "EV-006",
+    "message": "Please change my delivery address.",
+    "expected_category": "unsupported",
+    "expected_status": "escalated",
+    "order_id": null
+  },
+  {
+    "case_id": "EV-007",
+    "message": "Hello",
+    "expected_category": "unknown",
+    "expected_status": "needs_clarification",
+    "order_id": null
+  },
+  {
+    "case_id": "EV-008",
+    "message": "Where is my order? I want a refund.",
+    "expected_category": "refund",
+    "expected_status": "answered",
+    "order_id": null
+  },
+  {
+    "case_id": "EV-009",
+    "message": "Cancel my order and refund me.",
+    "expected_category": "unsupported",
+    "expected_status": "escalated",
+    "order_id": null
+  },
+  {
+    "case_id": "EV-010",
+    "message": "What is your return policy?",
+    "expected_category": "policy",
+    "expected_status": "answered",
+    "order_id": null
+  },
+  {
+    "case_id": "EV-011",
+    "message": "Track my order",
+    "expected_category": "order_status",
+    "expected_status": "needs_clarification",
+    "order_id": null
+  },
+  {
+    "case_id": "EV-012",
+    "message": "My order has not arrived.",
+    "expected_category": "delivery_issue",
+    "expected_status": "escalated",
+    "order_id": null
+  }
+]

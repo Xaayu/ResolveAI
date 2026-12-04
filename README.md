@@ -89,7 +89,7 @@ Real customer data, payment operations, live order systems, and production integ
 
 ## Current Implementation
 
-ResolveAI currently has a foundational Python workflow. It is not yet a fully AI-powered support agent.
+ResolveAI currently uses a LangGraph workflow with Groq-based ticket classification, deterministic fallback, and tool-backed specialist branches. It is not yet a fully AI-powered support agent.
 
 | Component | Implementation status |
 |---|---|
@@ -97,15 +97,18 @@ ResolveAI currently has a foundational Python workflow. It is not yet a fully AI
 | Synthetic order database using JSON | Implemented |
 | Order lookup with customer ownership check | Implemented |
 | Fictional support policies stored in JSON | Implemented |
-| Topic-based policy retrieval | Implemented |
-| Keyword-based ticket classification | Implemented |
+| Chunked policy retrieval using local semantic embeddings | Implemented |
+| Deterministic ticket classification fallback | Implemented |
+| Groq structured ticket classification | Implemented |
+| Groq policy response generation grounded in retrieved sources | Implemented |
+| Classification confidence and reason in graph state | Implemented |
+| Order and policy specialist routing with bounded retries | Implemented |
 | Integrated Python support service | Implemented |
-| Automated tests with pytest | In progress |
-| LangGraph workflow | Planned |
-| LLM-based classification and response generation | Planned |
-| Semantic retrieval and RAG | Planned |
+| LangGraph workflow | Implemented |
+| Automated tests with pytest | Implemented |
+| Semantic retrieval and grounded RAG | Implemented |
 | Human approval workflow | Planned |
-| FastAPI backend | Planned |
+| FastAPI backend | Implemented |
 | Web interface and support integrations | Planned |
 
 Implementation status will change as development progresses. A feature is not considered complete merely because it appears on the roadmap.
@@ -227,6 +230,8 @@ ResolveAI follows these principles:
 
 These protections are foundational, not a claim of production-grade security. The current customer ID is supplied to the service and is not verified through an authentication provider. Production deployment will require authenticated identity, stronger authorization, audit logging, and additional security controls.
 
+Policy embeddings are computed locally. Groq receives the customer's policy question and the retrieved policy passages to generate the grounded response. The FastEmbed model weights are downloaded on first use.
+
 ---
 
 ## Technology Stack
@@ -234,20 +239,20 @@ These protections are foundational, not a claim of production-grade security. Th
 ### Currently used
 
 - **Python** — application logic and orchestration.
+- **LangGraph** — conditional workflow routing and specialist branches.
+- **FastEmbed** — local policy embeddings and semantic retrieval.
+- **Groq** — structured classification and grounded policy response generation.
+- **FastAPI** — HTTP API for ticket processing.
 - **Pydantic** — input and output validation.
 - **JSON** — synthetic order and policy storage.
 - **pytest** — automated testing.
 
 ### Planned
 
-- **LangGraph** — explicit stateful workflows, conditional routing, and support for resumable or human-reviewed processes.
-- **LLM integration** — natural-language understanding and grounded response generation.
-- **RAG** — retrieval over larger knowledge bases using semantic search.
-- **FastAPI** — an API layer for external applications.
 - **Persistent storage** — database-backed records and workflow state.
 - **Evaluation tooling** — systematic measurement of routing, factual correctness, safety, and escalation behavior.
 
-Planned technologies are not yet part of the working implementation.
+Planned capabilities are not yet part of the working implementation.
 
 ---
 
@@ -332,48 +337,64 @@ python -m pytest tests/ -v
 
 The tests use synthetic local data and do not require a live LLM API or external service.
 
+### 5. Run the API
+
+From the project root, start the development server with:
+
+```bash
+python -m uvicorn App.api:app --reload
+```
+
+Running from the project root puts `App` on Python's import path. Do not run
+`App\api.py` directly; the application uses package imports rooted at the
+project directory.
+
 ---
 
 ## Development Roadmap
 
 The roadmap is intentionally incremental. Each stage should establish working behavior and measurable tests before the next stage is introduced.
 
-### Phase 1 — Reliable Python foundation
+### Phase 1 — Reliability and evaluation
 
 - Define ticket and response schemas.
 - Create synthetic order and policy datasets.
 - Implement order lookup and customer ownership checks.
 - Implement policy retrieval.
-- Build baseline classification and routing.
-- Test normal cases and failure scenarios.
+- Validate the API, deterministic routing, tool failures, and security boundaries.
+- Establish baseline evaluations.
 
-**Current stage:** Foundational workflow implemented; reliability testing is ongoing.
+**Status:** Complete.
 
-### Phase 2 — Evaluation and reliability
+### Phase 2 — Groq LLM integration and classification confidence
 
-- Expand the ticket evaluation dataset.
-- Test classification failures and ambiguous messages.
-- Test missing files, malformed data, and tool failures.
-- Test unauthorized access and unsafe requests.
-- Measure routing accuracy and escalation behavior.
-- Fix failures before adding more complexity.
+- Classify tickets with Groq structured output.
+- Fall back to deterministic classification when the LLM fails.
+- Preserve `needs_clarification` and the classification reason in graph state.
+- Route uncertain tickets to clarification instead of specialist handling.
+- Test live classification examples and graph-level fallback behavior.
 
-### Phase 3 — LangGraph workflow
+**Status:** Complete.
 
-- Define shared graph state.
-- Convert service operations into graph nodes.
-- Implement conditional edges.
-- Validate graph outputs.
-- Test graph paths and failure handling.
-- Add checkpointing when persistent workflow state is needed.
+### Phase 3 — Specialist workflow and bounded retries
 
-### Phase 4 — Knowledge-grounded AI
+- Give order and policy specialists distinct tool-backed responsibilities.
+- Route requests to the appropriate specialist through controlled graph edges.
+- Retry transient specialist failures at most once.
+- Return safe errors when retries are exhausted.
+- Test specialist recovery and repeated failure behavior.
 
-- Introduce an LLM through a controlled interface.
-- Add document chunking and semantic retrieval.
-- Build a retrieval-augmented generation (RAG) pipeline.
-- Track source documents and test answer grounding.
-- Evaluate retrieval quality and unsupported claims.
+**Status:** Implemented; checkpointing remains unnecessary until workflows need persistence.
+
+### Phase 4 — Grounded RAG
+
+- Chunk approved policy documents and retrieve relevant evidence using local embeddings.
+- Generate concise policy answers through Groq using only retrieved evidence.
+- Validate all cited policy IDs against retrieved sources.
+- Abstain safely when evidence is missing, conflicting, or uncited.
+- Test semantic matches, chunk retrieval, unsupported questions, and invalid citations.
+
+**Status:** Implemented; retrieval and generation quality should continue to be evaluated as the approved policy collection grows.
 
 ### Phase 5 — Controlled tools and human review
 
@@ -390,16 +411,6 @@ The roadmap is intentionally incremental. Each stage should establish working be
 - Connect a frontend or support platform.
 - Add persistence and tenant isolation before serving multiple businesses.
 - Deploy only after security and reliability requirements are met.
-
-### Phase 7 — Measured specialization
-
-- Determine whether specialist agents improve performance over a single controlled workflow.
-- Add specialized agents only when evaluation demonstrates a measurable benefit.
-- Compare quality, latency, cost, failure rates, and maintainability.
-
-A multi-agent architecture is a possible future direction, not a requirement. Additional agents will not automatically make the system more reliable.
-
----
 
 ## Evaluation Strategy
 
@@ -426,11 +437,12 @@ Small test suites are useful for regression testing but are not sufficient to es
 
 The current version has important limitations:
 
-- Classification depends on keyword rules and may miss alternative phrasing.
-- Policy retrieval uses exact topic matching rather than semantic search.
+- Deterministic fallback classification depends on keyword rules and may miss alternative phrasing.
+- The local semantic index is built from the small synthetic policy collection; retrieval quality needs broader evaluation.
 - Order and policy records are local synthetic JSON data.
 - Customer identity is not authenticated by the application.
-- No LLM, LangGraph workflow, or production API has been integrated yet.
+- Groq receives policy queries and retrieved policy passages for response generation.
+- Specialist retry budgets are in-memory for a single request; workflows are not persisted.
 - Human escalation does not currently create a real support ticket or notify an agent.
 - No real refunds, cancellations, or other transactional operations are supported.
 - Production-grade monitoring, persistence, rate limiting, and tenant isolation remain future work.

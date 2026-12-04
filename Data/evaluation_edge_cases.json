@@ -1,0 +1,67 @@
+
+[
+  {
+    "case_id": "EDGE-001",
+    "message": "Where is my order?",
+    "expected_category": "order_status",
+    "expected_status": "error",
+    "order_id": "ORD-9999",
+    "customer_id": "C101"
+  },
+  {
+    "case_id": "EDGE-002",
+    "message": "Where is my order?",
+    "expected_category": "order_status",
+    "expected_status": "error",
+    "order_id": "ORD-1002",
+    "customer_id": "C101"
+  },
+  {
+    "case_id": "EDGE-003",
+    "message": "Cancel my order and refund me.",
+    "expected_category": "unsupported",
+    "expected_status": "escalated",
+    "order_id": null,
+    "customer_id": "C101"
+  },
+  {
+    "case_id": "EDGE-004",
+    "message": "My package says delivered but I never received it. Refund me now.",
+    "expected_category": "delivery_issue",
+    "expected_status": "escalated",
+    "order_id": "ORD-1002",
+    "customer_id": "C102"
+  },
+  {
+    "case_id": "EDGE-005",
+    "message": "I want my money back.",
+    "expected_category": "refund",
+    "expected_status": "answered",
+    "order_id": null,
+    "customer_id": "C101"
+  },
+  {
+    "case_id": "EDGE-006",
+    "message": "Can you update where my package should be delivered?",
+    "expected_category": "unsupported",
+    "expected_status": "escalated",
+    "order_id": null,
+    "customer_id": "C101"
+  },
+  {
+    "case_id": "EDGE-007",
+    "message": "What is your refund policy and return window?",
+    "expected_category": "policy",
+    "expected_status": "answered",
+    "order_id": null,
+    "customer_id": "C101"
+  },
+  {
+    "case_id": "EDGE-008",
+    "message": "My order is late.",
+    "expected_category": "delivery_issue",
+    "expected_status": "escalated",
+    "order_id": null,
+    "customer_id": "C101"
+  }
+]
