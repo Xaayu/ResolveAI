@@ -1,0 +1,89 @@
+:root {
+  color-scheme: light;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: #f4f7fb;
+  color: #172033;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.25rem clamp(1rem, 4vw, 3rem);
+  background: #172033;
+  color: white;
+}
+
+.topbar h1 { margin: 0.15rem 0 0; font-size: 1.5rem; }
+.eyebrow { margin: 0; color: #9ec5ff; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.12em; }
+
+main { max-width: 1100px; margin: 0 auto; padding: 2rem 1rem; }
+.panel[hidden] { display: none; }
+
+nav { display: flex; gap: 0.5rem; }
+.tab {
+  border: 1px solid #536079;
+  background: transparent;
+  color: white;
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.5rem;
+}
+.tab.active { background: white; color: #172033; }
+
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.card, .auth-card {
+  background: white;
+  border: 1px solid #dde5ef;
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+  box-shadow: 0 4px 18px rgba(27, 45, 78, 0.05);
+}
+.auth-card { display: grid; grid-template-columns: 1fr 2fr; gap: 1rem; margin-bottom: 1rem; }
+.result-card { margin-top: 1rem; }
+.auth-status {
+  margin-bottom: 1rem;
+  border: 1px solid #dfb75a;
+  border-radius: 0.75rem;
+  background: #fff8e6;
+  color: #654900;
+  padding: 1rem;
+}
+
+label { display: grid; gap: 0.4rem; margin-bottom: 1rem; font-weight: 650; }
+label span { color: #69758a; font-weight: 400; }
+input, textarea, select {
+  width: 100%;
+  border: 1px solid #bcc8d8;
+  border-radius: 0.45rem;
+  padding: 0.75rem;
+  font: inherit;
+  background: white;
+}
+
+button {
+  border: 0;
+  border-radius: 0.45rem;
+  padding: 0.75rem 1rem;
+  background: #215db7;
+  color: white;
+  cursor: pointer;
+  font-weight: 700;
+}
+button.secondary { background: #eef3f9; color: #172033; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f7f9fc; padding: 1rem; border-radius: 0.45rem; }
+.queue { display: grid; gap: 0.75rem; }
+.queue-item { border-top: 1px solid #e5ebf3; padding-top: 0.75rem; }
+.queue-item:first-child { border-top: 0; padding-top: 0; }
+.queue-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+
+@media (max-width: 720px) {
+  .topbar, .auth-card, .grid { grid-template-columns: 1fr; }
+  .topbar { align-items: flex-start; gap: 1rem; }
+  .topbar { display: grid; }
+  nav { width: 100%; }
+  .tab { flex: 1; }
+}

@@ -6,7 +6,7 @@ ResolveAI is an evolving customer support and ticket resolution system designed 
 
 The long-term goal is to build a system that can understand customer requests, retrieve verified information, investigate order-related issues, handle supported tasks safely, and escalate cases that require human judgment.
 
-**Status:** Early development — foundational Python workflow implemented; LangGraph integration and AI-powered capabilities are planned.
+**Status:** Prototype — the core LangGraph workflow, grounded policy responses, authenticated ticket API, and local idempotency/audit persistence are implemented. External identity issuance, agent-facing review, and transactional tools are not.
 
 ---
 
@@ -107,8 +107,10 @@ ResolveAI currently uses a LangGraph workflow with Groq-based ticket classificat
 | LangGraph workflow | Implemented |
 | Automated tests with pytest | Implemented |
 | Semantic retrieval and grounded RAG | Implemented |
-| Human approval workflow | Planned |
-| FastAPI backend | Implemented |
+| Escalation audit events for human follow-up | Implemented |
+| Reviewer-protected human review queue and decisions | Implemented; no state-changing actions are exposed |
+| FastAPI backend with JWT authentication and idempotency | Implemented |
+| Local SQLite idempotency and audit persistence | Implemented |
 | Web interface and support integrations | Planned |
 
 Implementation status will change as development progresses. A feature is not considered complete merely because it appears on the roadmap.
@@ -228,7 +230,7 @@ ResolveAI follows these principles:
 - **Validated responses:** Pydantic constrains the response structure and permitted status values.
 - **Automated testing:** Expected behavior is checked before new capabilities are introduced.
 
-These protections are foundational, not a claim of production-grade security. The current customer ID is supplied to the service and is not verified through an authentication provider. Production deployment will require authenticated identity, stronger authorization, audit logging, and additional security controls.
+These protections are foundational, not a claim of production-grade security. The ticket API requires an HS256 JWT configured with an issuer, audience, and secret of at least 32 bytes; the token subject must match the ticket's customer ID. Reviewer endpoints additionally require a trusted `roles` claim containing `support_agent`. Token issuance and key rotation are outside this prototype. SQLite stores idempotency records, audit events, cached responses, review messages, and simulated action records locally. Escalated tickets retain the original message in the review queue, but not the generated response. These records are stored unencrypted; do not use this local store for sensitive production data.
 
 Policy embeddings are computed locally. Groq receives the customer's policy question and the retrieved policy passages to generate the grounded response. The FastEmbed model weights are downloaded on first use.
 
@@ -243,6 +245,8 @@ Policy embeddings are computed locally. Groq receives the customer's policy ques
 - **FastEmbed** — local policy embeddings and semantic retrieval.
 - **Groq** — structured classification and grounded policy response generation.
 - **FastAPI** — HTTP API for ticket processing.
+- **PyJWT** — HS256 bearer-token validation.
+- **SQLite** — local idempotency records and audit events.
 - **Pydantic** — input and output validation.
 - **JSON** — synthetic order and policy storage.
 - **pytest** — automated testing.
@@ -339,6 +343,20 @@ The tests use synthetic local data and do not require a live LLM API or external
 
 ### 5. Run the API
 
+Configure authentication before starting the API. Generate a strong secret (at least 32 bytes) and provide the same secret, issuer, and audience to the trusted token issuer:
+
+```powershell
+$env:AUTH_JWT_SECRET = "<strong-secret-of-at-least-32-bytes>"
+$env:AUTH_JWT_ISSUER = "resolveai"
+$env:AUTH_JWT_AUDIENCE = "resolveai-api"
+```
+
+The same settings can be placed in a local `.env` file. Copy `.env.example`
+to `.env`, set a unique secret of at least 32 bytes, and restart the API after
+changing authentication settings. Do not commit `.env` or real signing secrets.
+
+The SQLite database defaults to `~/.resolveai/state.sqlite3`. Set `RESOLVEAI_STATE_DB` to choose another path. The `/tickets` endpoint requires a customer Bearer JWT and an `Idempotency-Key` header; `/health` is public. Agents with a `support_agent` role can inspect `GET /reviews` and submit `POST /reviews/{review_id}/decision` with `{"decision":"resolved"}` or `{"decision":"dismissed"}`. Customers can request a simulated refund or cancellation through `POST /actions`; each request is queued until a support agent approves or rejects it through `POST /actions/{action_id}/decision`. Customers can check their own action status with `GET /actions/{action_id}`. An approval records a simulation only: no money moves and no order data is modified.
+
 From the project root, start the development server with:
 
 ```bash
@@ -399,18 +417,26 @@ The roadmap is intentionally incremental. Each stage should establish working be
 ### Phase 5 — Controlled tools and human review
 
 - Separate information retrieval from actions that change business state.
-- Add authenticated access to relevant tools.
-- Require explicit authorization and human approval for sensitive operations.
-- Implement idempotency, audit trails, and safe retries where appropriate.
-- Test prompt-injection attempts and malicious customer input.
+- Require authenticated access to the ticket API and bind ticket identity to the JWT subject.
+- Persist idempotency reservations, replay completed responses, and reject conflicting key reuse.
+- Record audit events, including cases requiring human review; processing failures release reservations for safe retry.
+- Provide reviewers with a protected queue of escalated tickets; retain the customer message for investigation and exclude the generated response.
+- Accept refund requests only for delivered orders within the 30-day return window; accept cancellation requests only for processing orders.
+- Require reviewer approval for both action types, reject repeat decisions, and record a simulation in the SQLite action ledger.
+- Do not connect simulated approvals to payment or order systems; no real business action is executed.
+- Continue testing prompt-injection attempts and malicious customer input as tool capabilities are introduced.
+
+**Status:** Core API controls, local audit/idempotency persistence, a reviewer-protected escalation queue, and approval-gated refund/cancellation simulations are implemented. Integration with real order or payment tools remains pending.
 
 ### Phase 6 — API and integration
 
-- Expose the core workflow through FastAPI.
-- Add request validation, authentication, and error handling.
+- Provide a same-origin web support console for customers and support agents.
+- Connect an external identity provider and establish production key management.
 - Connect a frontend or support platform.
-- Add persistence and tenant isolation before serving multiple businesses.
+- Replace prototype-local SQLite with production persistence and tenant isolation before serving multiple businesses.
 - Deploy only after security and reliability requirements are met.
+
+**Status:** A same-origin customer and support-agent web console is implemented against the existing API. External identity-provider integration, production persistence, tenant isolation, and deployment remain planned.
 
 ## Evaluation Strategy
 
@@ -440,11 +466,13 @@ The current version has important limitations:
 - Deterministic fallback classification depends on keyword rules and may miss alternative phrasing.
 - The local semantic index is built from the small synthetic policy collection; retrieval quality needs broader evaluation.
 - Order and policy records are local synthetic JSON data.
-- Customer identity is not authenticated by the application.
+- JWT authentication is locally validated with a configured shared HMAC secret; token issuance, key rotation, and external identity-provider integration are not implemented.
+- Idempotency response cache data is stored as plaintext in the local SQLite database.
 - Groq receives policy queries and retrieved policy passages for response generation.
 - Specialist retry budgets are in-memory for a single request; workflows are not persisted.
-- Human escalation does not currently create a real support ticket or notify an agent.
-- No real refunds, cancellations, or other transactional operations are supported.
+- Human review is available through the API, but does not create an external support ticket or notify an agent.
+- The review queue stores escalated customer messages in plaintext in local SQLite.
+- Refund and cancellation approvals only write a simulation result to SQLite; order JSON and payment systems are not changed.
 - Production-grade monitoring, persistence, rate limiting, and tenant isolation remain future work.
 
 ResolveAI should currently be treated as an educational and experimental prototype, not a production customer-support service.

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ResolveAI Support Console</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">ResolveAI</p>
+      <h1>Support Console</h1>
+    </div>
+    <nav aria-label="Console mode">
+      <button class="tab active" data-tab="customer">Customer</button>
+      <button class="tab" data-tab="support">Support agent</button>
+    </nav>
+  </header>
+
+  <main>
+    <div id="auth-status" class="auth-status" hidden></div>
+    <section id="customer-panel" class="panel">
+      <form id="auth-form" class="auth-card">
+        <label>Customer ID
+          <input id="customer-id" value="C101" required>
+        </label>
+        <label>Bearer token
+          <input id="customer-token" type="password" autocomplete="off" required>
+        </label>
+      </form>
+
+      <div class="grid">
+        <form id="ticket-form" class="card">
+          <h2>Submit a ticket</h2>
+          <label>Ticket ID
+            <input name="ticket_id" value="WEB-001" required>
+          </label>
+          <label>Order ID <span>(optional)</span>
+            <input name="order_id" placeholder="ORD-1001">
+          </label>
+          <label>Message
+            <textarea name="message" rows="5" required></textarea>
+          </label>
+          <button type="submit">Submit ticket</button>
+        </form>
+
+        <form id="action-form" class="card">
+          <h2>Request an action</h2>
+          <label>Order ID
+            <input name="order_id" placeholder="ORD-1003" required>
+          </label>
+          <label>Action
+            <select name="action_type">
+              <option value="cancel">Cancel order</option>
+              <option value="refund">Request refund</option>
+            </select>
+          </label>
+          <button type="submit">Submit for approval</button>
+        </form>
+      </div>
+      <section class="card result-card">
+        <h2>Response</h2>
+        <pre id="customer-result">No request submitted.</pre>
+      </section>
+    </section>
+
+    <section id="support-panel" class="panel" hidden>
+      <form id="reviewer-auth-form" class="auth-card">
+        <label>Support token
+          <input id="support-token" type="password" autocomplete="off" required>
+        </label>
+        <button type="button" id="load-support">Load queues</button>
+      </form>
+      <div class="grid">
+        <section class="card">
+          <h2>Review queue</h2>
+          <div id="review-list" class="queue"></div>
+        </section>
+        <section class="card">
+          <h2>Action queue</h2>
+          <div id="action-list" class="queue"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
